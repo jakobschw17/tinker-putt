@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#46b966" />
+  <meta name="darkreader-lock" />
+  <meta name="description" content="Tinker Putt — a clockwork diorama puzzle minigolf party game. Play 27 handcrafted puzzle holes across 9 worlds, couch party, or chaotic online multiplayer." />
+  <title>Tinker Putt — Clockwork Puzzle Golf Party</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛳</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- ===================== TOP HUD ===================== -->
+  <header class="hud-top hidden" id="hud-top">
+    <div class="pill-group">
+      <div class="hud-pill hole-pill" id="btn-hole-pill" title="Adventure Map">
+        <span class="hole-num" id="hud-hole-num">HOLE 1</span>
+        <span class="hole-divider"></span>
+        <div class="hole-meta">
+          <strong id="hud-hole-name">Maple Courtyard</strong>
+          <small id="hud-theme-name">Morning Meadow</small>
+        </div>
+        <span class="par-badge" id="hud-par">PAR 2</span>
+      </div>
+      <div class="hud-pill state-pill hidden" id="hud-toggle-pill">
+        <span class="state-dot"></span>
+        <span id="hud-toggle-text">RED ○</span>
+      </div>
+      <div class="hud-pill chime-pill hidden" id="hud-chime-pill" title="Ring all Golden Chime Bells to unlock Gold ★ contraptions!">
+        <span>🔔</span><span id="hud-chimes">0/3</span>
+      </div>
+      <div class="hud-pill coin-pill hidden" id="hud-coin-pill">
+        <span>⭐</span><span id="hud-coins">0/1</span>
+      </div>
+      <button class="toy-btn btn-teal hidden" id="hud-twin-pill" title="Switch active Twin Ball (Tab)">
+        <span>💎</span><span id="hud-twin-text">Twin A</span><kbd>Tab</kbd>
+      </button>
+    </div>
+
+    <div class="pill-group">
+      <div class="hud-pill strokes-pill">
+        <span class="strokes-label" id="hud-strokes-label">STROKES</span>
+        <span class="strokes-val" id="hud-strokes">0</span>
+      </div>
+      <button class="toy-btn btn-cream hidden" id="btn-pb-ghost" title="Toggle Personal Best Ghost">
+        <span>👻</span><span class="btn-label">PB</span>
+      </button>
+      <button class="toy-btn btn-cream" id="btn-hint" title="Hint (H)"><span>💡</span><span class="btn-label">Hint</span></button>
+      <button class="toy-btn btn-icon btn-cream" id="btn-sfx" title="Sound effects">🔊</button>
+      <button class="toy-btn btn-icon btn-cream muted" id="btn-music" title="World Music Box">🎵</button>
+      <button class="toy-btn btn-icon btn-cream" id="btn-fullscreen" title="Fullscreen">⛶</button>
+      <button class="toy-btn btn-cream" id="btn-pause" title="Menu (Esc)"><span>☰</span><span class="btn-label">Menu</span></button>
+    </div>
+  </header>
+
+  <!-- Party scoreboard strip (left side during multiplayer; click a rival to spectate!) -->
+  <aside class="party-strip hidden" id="party-strip"></aside>
+
+  <!-- Floating banners & toasts -->
+  <div class="hint-toast hidden" id="hint-toast">
+    <span class="hint-icon">💡</span>
+    <span id="hint-text"></span>
+    <button class="hint-close" id="btn-hint-close" aria-label="Close hint">✕</button>
+  </div>
+  <div class="toast hidden" id="toast"></div>
+  <div class="turn-banner hidden" id="turn-banner"></div>
+  <div class="wait-banner hidden" id="wait-banner"></div>
+  <div class="hurry-banner hidden" id="hurry-banner">⏱️ HURRY UP! <strong id="hurry-sec">25</strong>s</div>
+  <div class="replay-banner hidden" id="replay-banner">
+    <span>🎬 INSTANT REPLAY</span>
+    <button class="toy-btn btn-cream btn-sm" id="btn-replay-stop">✕ Done</button>
+  </div>
+
+  <!-- ===================== BOTTOM PLAY DOCK ===================== -->
+  <footer class="hud-bottom hidden" id="play-dock">
+    <div class="power-bar" id="power-bar" role="group" aria-label="Shot type">
+      <button class="power-opt active" data-power="putt" title="Putt (1)"><span class="p-ico">⚪</span><span>PUTT</span><kbd>1</kbd></button>
+      <button class="power-opt" data-power="chip" title="Chip — hops low fences, ponds & floor plates (2 / Space)"><span class="p-ico">🪁</span><span>CHIP</span><kbd>2</kbd></button>
+      <button class="power-opt" data-power="sticky" title="Sticky — glues to the first wall or ferry it touches (3)"><span class="p-ico">🍯</span><span>STICKY</span><span class="charge" id="charge-sticky">0</span></button>
+      <button class="power-opt" data-power="heavy" title="Heavy — smashes crates, ignores wind & magnets, big bumps (4)"><span class="p-ico">⚓</span><span>HEAVY</span><span class="charge" id="charge-heavy">0</span></button>
+    </div>
+
+    <div class="subtitle-pill" id="hud-subtitle">Drag anywhere to aim & pull back — release to shoot!</div>
+
+    <div class="dock-actions">
+      <div class="emote-bar hidden" id="emote-bar">
+        <button class="emote-btn" data-emote="👍">👍</button>
+        <button class="emote-btn" data-emote="😂">😂</button>
+        <button class="emote-btn" data-emote="😱">😱</button>
+        <button class="emote-btn" data-emote="🔥">🔥</button>
+        <button class="emote-btn" data-emote="🎉">🎉</button>
+        <button class="emote-btn" data-emote="😤">😤</button>
+      </div>
+      <button class="toy-btn btn-cream" id="btn-undo" title="Undo last shot (Z)"><span>↶</span><span class="btn-label">Undo</span><kbd>Z</kbd></button>
+      <button class="toy-btn btn-coral" id="btn-reset" title="Restart hole (R)"><span>↻</span><span class="btn-label">Reset</span><kbd>R</kbd></button>
+      <button class="toy-btn btn-coral hidden" id="btn-giveup" title="Pick up your ball and take the max score">🏳️ <span class="btn-label">Pick up</span></button>
+    </div>
+  </footer>
+
+  <!-- Tinker Lab editor dock -->
+  <footer class="hud-bottom editor-dock hidden" id="editor-dock">
+    <div class="editor-tools" id="editor-tools"></div>
+    <div class="editor-actions">
+      <button class="toy-btn btn-cream btn-sm" id="btn-ed-theme" title="Cycle Diorama Theme">🎨 Theme</button>
+      <button class="toy-btn btn-cream btn-sm" id="btn-ed-rotate" title="Rotate piece (Q)">⟳ <kbd>Q</kbd></button>
+      <button class="toy-btn btn-amber btn-sm" id="btn-ed-share" title="Copy shareable hole URL">🔗 Share</button>
+      <button class="toy-btn btn-coral btn-sm" id="btn-ed-clear" title="Clear board">🗑️</button>
+      <button class="toy-btn btn-green btn-sm" id="btn-ed-play">▶ Test Play</button>
+      <button class="toy-btn btn-cream btn-sm" id="btn-ed-exit">✕ Exit</button>
+    </div>
+  </footer>
+  <div class="lab-test-banner hidden" id="lab-test-banner">
+    <span>🛠️ Testing your Tinker Lab hole</span>
+    <button class="toy-btn btn-amber btn-sm" id="btn-back-to-edit">✎ Edit Board</button>
+    <button class="toy-btn btn-cream btn-sm" id="btn-test-share">🔗 Share URL</button>
+  </div>
+
+  <!-- ===================== MAIN MENU ===================== -->
+  <div class="modal-backdrop" id="screen-menu">
+    <div class="menu-layout">
+      <div class="toy-card menu-card">
+        <div class="title-badge">CLOCKWORK PUZZLE GOLF PARTY</div>
+        <h1 class="game-title">Tinker Putt</h1>
+        <p class="title-sub">27 handcrafted puzzle dioramas across 9 worlds • Chaos online party • Tinker Lab</p>
+
+        <div class="mode-grid">
+          <button class="mode-tile tile-green" id="btn-mode-solo">
+            <span class="tile-ico">🗺️</span>
+            <strong>Adventure</strong>
+            <small>9 worlds · Drums, Pucks, Chimes · ★★★</small>
+          </button>
+          <button class="mode-tile tile-blue" id="btn-mode-online">
+            <span class="tile-ico">🌐</span>
+            <strong>Online Party</strong>
+            <small>Up to 8 friends + Bots · Chaos 💥</small>
+          </button>
+          <button class="mode-tile tile-coral" id="btn-mode-local">
+            <span class="tile-ico">🛋️</span>
+            <strong>Couch Party</strong>
+            <small>1–4 players + bots · shared sabotage!</small>
+          </button>
+          <button class="mode-tile tile-amber" id="btn-mode-lab">
+            <span class="tile-ico">🛠️</span>
+            <strong>Tinker Lab</strong>
+            <small>Build, share links & play online!</small>
+          </button>
+        </div>
+        <div class="title-footnote">
+          Drag to aim • <kbd>1</kbd>–<kbd>4</kbd> powers • <kbd>Space</kbd> chip / cannon • <kbd>Tab</kbd> switch twin • <kbd>Z</kbd> undo
+        </div>
+      </div>
+
+      <div class="toy-card locker-card">
+        <h3>🎨 Your Golfer</h3>
+        <div class="locker-stage">
+          <canvas id="locker-preview" width="220" height="170" title="Tap your golfer!"></canvas>
+          <span class="locker-tap-hint">Tap golfer!</span>
+        </div>
+        <label class="field">
+          <span>Name</span>
+          <input id="input-name" maxlength="14" placeholder="Golfer" autocomplete="off" />
+        </label>
+        <div class="field"><span>Color</span><div class="swatches" id="pick-color"></div></div>
+        <div class="field"><span>Hat</span><div class="chips" id="pick-hat"></div></div>
+        <div class="field"><span>Trail</span><div class="chips" id="pick-trail"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== PAUSE MENU ===================== -->
+  <div class="modal-backdrop hidden" id="modal-pause">
+    <div class="toy-card pause-card">
+      <h2>Paused</h2>
+      <div class="stack-actions">
+        <button class="toy-btn btn-green btn-lg" id="btn-pause-resume">▶ Resume</button>
+        <button class="toy-btn btn-cream btn-lg" id="btn-pause-map">🗺️ Adventure Map</button>
+        <button class="toy-btn btn-cream btn-lg" id="btn-pause-howto">📖 How to Play</button>
+        <button class="toy-btn btn-coral btn-lg" id="btn-pause-quit">🏠 Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== HOW TO PLAY ===================== -->
+  <div class="modal-backdrop hidden" id="modal-howto">
+    <div class="toy-card howto-card">
+      <h2>How to Play</h2>
+      <div class="howto-grid">
+        <div class="howto-item"><span>🎯</span><div><strong>Aim &amp; Camera</strong><small>Drag anywhere to aim &amp; pull back. Scroll to zoom, right-drag to pan.</small></div></div>
+        <div class="howto-item"><span>⚪</span><div><strong>Putt <kbd>1</kbd> / Chip <kbd>2</kbd></strong><small>Putt rolls &amp; banks. Chip hops ponds, candy fences, and floor switches.</small></div></div>
+        <div class="howto-item"><span>🍯</span><div><strong>Sticky <kbd>3</kbd> &amp; Heavy <kbd>4</kbd></strong><small>Sticky glues dead-stop to walls/ferries. Heavy smashes crates &amp; ignores wind/magnets.</small></div></div>
+        <div class="howto-item"><span>💎</span><div><strong>Twin Split Prisms</strong><small>Splits into Twin A &amp; B! Park one on an Emerald Hold Pad, press <kbd>Tab</kbd> to putt the other!</small></div></div>
+        <div class="howto-item"><span>💣</span><div><strong>Brass Cannons</strong><small>Roll in, wait for the sweeping barrel to align, then Click or press <kbd>Space</kbd> to FIRE!</small></div></div>
+        <div class="howto-item"><span>🥁</span><div><strong>Bounce Drums &amp; Lilypads</strong><small>Launch over walls &amp; water keeping speed! CHIP skips across pads, STICKY lands safe, HEAVY stays grounded.</small></div></div>
+        <div class="howto-item"><span>🥌</span><div><strong>Tinker Push-Pucks</strong><small>Knock brass/iron weights onto Hold Pads or through crates! Roll over an empty coaster to recall a puck.</small></div></div>
+        <div class="howto-item"><span>🎡</span><div><strong>Turntables &amp; Windmills</strong><small>Geared wheels curve moving shots; low striped windmill blades can be hopped with CHIP!</small></div></div>
+        <div class="howto-item"><span>🔔</span><div><strong>Musical Chime Locks</strong><small>Ring every tuned brass bell on the hole to open linked Golden ★ gates &amp; bridges!</small></div></div>
+        <div class="howto-item"><span>💥</span><div><strong>Chaos Party &amp; Coins</strong><small>Chaos syncs switches, crates, pucks, chimes &amp; bumps online! Star Coins shave -1 stroke off party scores.</small></div></div>
+      </div>
+      <div class="card-actions"><button class="toy-btn btn-green btn-lg" id="btn-howto-close">Got it!</button></div>
+    </div>
+  </div>
+
+  <!-- ===================== ADVENTURE MAP ===================== -->
+  <div class="modal-backdrop hidden" id="modal-map">
+    <div class="toy-card map-card">
+      <div class="map-header">
+        <div>
+          <h2>Adventure Map</h2>
+          <p class="map-sub" id="map-total-summary"></p>
+        </div>
+        <button class="toy-btn btn-icon btn-cream" id="btn-map-close">✕</button>
+      </div>
+      <div class="world-list" id="world-list"></div>
+    </div>
+  </div>
+
+  <!-- ===================== SOLO HOLE CLEAR ===================== -->
+  <div class="modal-backdrop hidden" id="modal-clear">
+    <div class="toy-card clear-card">
+      <div class="stars-row" id="clear-stars"></div>
+      <div class="clear-rank" id="clear-rank">BIRDIE!</div>
+      <h2 class="clear-hole-title" id="clear-hole-title">Hole 1</h2>
+      <div class="score-row">
+        <div class="score-box"><span>STROKES</span><strong id="clear-strokes">1</strong></div>
+        <div class="score-box"><span>PAR</span><strong id="clear-par">2</strong></div>
+        <div class="score-box"><span>COINS</span><strong id="clear-coins">0/1</strong></div>
+      </div>
+      <p class="clear-note" id="clear-note"></p>
+      <div class="card-actions">
+        <button class="toy-btn btn-amber btn-lg" id="btn-clear-watch">🎬 Replay</button>
+        <button class="toy-btn btn-cream btn-lg" id="btn-clear-replay">↻ Try Again</button>
+        <button class="toy-btn btn-green btn-lg" id="btn-clear-next">Next Hole →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== COUCH PARTY SETUP ===================== -->
+  <div class="modal-backdrop hidden" id="modal-local">
+    <div class="toy-card party-card">
+      <div class="map-header">
+        <div>
+          <h2>🛋️ Couch Party</h2>
+          <p class="map-sub">Take turns on one shared board. Star Coins give -1 stroke bonus!</p>
+        </div>
+        <button class="toy-btn btn-icon btn-cream" id="btn-local-close">✕</button>
+      </div>
+      <div class="slot-list" id="local-slots"></div>
+      <div class="party-options">
+        <label class="field inline"><span>Course</span><select id="local-course"></select></label>
+        <label class="check"><input type="checkbox" id="local-collide" checked /> <span>Ball bumping 💥</span></label>
+      </div>
+      <div class="card-actions">
+        <button class="toy-btn btn-cream" id="btn-local-add">＋ Add Player</button>
+        <button class="toy-btn btn-cream" id="btn-local-bot">🤖 Add Bot</button>
+        <button class="toy-btn btn-green btn-lg" id="btn-local-start">⛳ Tee Off!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== ONLINE PARTY ===================== -->
+  <div class="modal-backdrop hidden" id="modal-online">
+    <div class="toy-card party-card">
+      <div class="map-header">
+        <div>
+          <h2>🌐 Online Party</h2>
+          <p class="map-sub" id="online-sub">Play together live — toggle Chaos Mode for online bumping &amp; shared switches!</p>
+        </div>
+        <button class="toy-btn btn-icon btn-cream" id="btn-online-close">✕</button>
+      </div>
+
+      <div id="online-entry">
+        <div class="entry-grid">
+          <div class="entry-box">
+            <h3>Host a party</h3>
+            <p>Get a 4-letter room code, invite friends, add AI bots, or load your Tinker Lab hole.</p>
+            <button class="toy-btn btn-green btn-lg" id="btn-online-create">✨ Create Room</button>
+          </div>
+          <div class="entry-box">
+            <h3>Join a party</h3>
+            <p>Enter the 4-letter code from your friend.</p>
+            <div class="join-row">
+              <input id="input-room" maxlength="4" placeholder="ABCD" autocomplete="off" />
+              <button class="toy-btn btn-amber btn-lg" id="btn-online-join">Join →</button>
+            </div>
+          </div>
+        </div>
+        <p class="online-error hidden" id="online-error"></p>
+      </div>
+
+      <div id="online-lobby" class="hidden">
+        <div class="room-code-row">
+          <div class="room-code" id="room-code">ABCD</div>
+          <button class="toy-btn btn-cream" id="btn-copy-link">🔗 Copy invite link</button>
+        </div>
+        <div class="slot-list" id="online-slots"></div>
+        <div class="party-options">
+          <label class="field inline"><span>Course</span><select id="online-course"></select></label>
+          <label class="check" title="Syncs Red/Blue switches, gears, broken crates & live ball bumping across all players!">
+            <input type="checkbox" id="online-chaos" /> <span>Chaos Mode 💥</span>
+          </label>
+        </div>
+        <div class="host-note" id="online-host-note" style="margin-bottom:12px"></div>
+        <div class="card-actions">
+          <button class="toy-btn btn-coral" id="btn-online-leave">Leave</button>
+          <button class="toy-btn btn-cream" id="btn-online-addbot">🤖 +Bot</button>
+          <button class="toy-btn btn-green btn-lg" id="btn-online-start">⛳ Tee Off!</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== PARTY SCOREBOARD ===================== -->
+  <div class="modal-backdrop hidden" id="modal-scores">
+    <div class="toy-card scores-card">
+      <div class="clear-rank" id="scores-title">Hole 1 complete!</div>
+      <div class="podium hidden" id="podium"></div>
+      <div class="table-wrap"><table class="score-table" id="score-table"></table></div>
+      <p class="clear-note" id="scores-note"></p>
+      <div class="card-actions" id="scores-actions"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

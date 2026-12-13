@@ -1,0 +1,27 @@
+{
+  "name": "tinker-putt",
+  "version": "2.0.0",
+  "description": "Tinker Putt — A clockwork diorama puzzle minigolf party game with 27 handcrafted holes across 9 worlds, online Chaos multiplayer, couch party, and a custom course editor.",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node verify_levels.mjs && node verify_multiplayer.mjs",
+    "verify:levels": "node verify_levels.mjs",
+    "verify:multiplayer": "node verify_multiplayer.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "minigolf",
+    "puzzle-game",
+    "multiplayer",
+    "websocket",
+    "html5-canvas",
+    "web-audio",
+    "zero-dependency",
+    "party-game"
+  ],
+  "license": "MIT"
+}
